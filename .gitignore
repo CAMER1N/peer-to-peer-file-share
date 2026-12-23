@@ -1,0 +1,8 @@
+/build/
+/received/
+*.part
+.DS_Store
+build/
+received/
+*.part
+.DS_Store
