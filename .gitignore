@@ -7,3 +7,4 @@ received/
 *.part
 .DS_Store
 P2PFileShareDescription.md
+.idea/
