@@ -1,9 +1,7 @@
 # P2P File Share
 
 A C++17 project for offline file transfer between POSIX computers on the same LAN.
-Start with a terminal interface and blocking POSIX sockets; add Qt later.
-The command-line shell builds, but the transfer functions deliberately throw until
-you implement them. No sockets are opened by this scaffold.
+
 
 ## Build
 
