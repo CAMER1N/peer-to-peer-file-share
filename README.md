@@ -1,6 +1,6 @@
 # P2P File Share
 
-A C++17 project for offline file transfer between POSIX computers on the same LAN.
+A C++17 project for file transfer between POSIX computers on the same LAN.
 
 
 ## Build
