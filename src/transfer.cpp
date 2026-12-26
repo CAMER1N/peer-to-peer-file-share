@@ -1,14 +1,77 @@
 #include "p2p/transfer.hpp"
-#include <sys/socket.h>  // socket, bind, listen, accept, connect
-#include <netinet/in.h>  // sockaddr_in, htons
-#include <arpa/inet.h>   // inet_pton
-#include <unistd.h>      // close
-#include <iostream>     // std::cout
-#include <cstdio>       // perror
+
 
 namespace p2p {
 
-void receive_one(std::uint16_t port, const std::filesystem::path& output_directory) {
+
+bool send_all_bytes(int fd, const void* data, std::size_t length)
+{
+
+    const char* convertedData = static_cast<const char*>(data);
+    size_t sent = 0;
+
+
+    while (sent < length)
+    {
+        ssize_t n = send(fd, convertedData + sent, length - sent, 0);
+
+        if (n > 0)
+        {
+            sent += static_cast<std::size_t>(n);
+        }
+
+        else if (n == -1 &&  errno == EINTR)
+        {
+
+            continue;
+
+        }
+
+        else
+        {
+            return false;
+        }
+
+    }
+
+
+    return true;
+
+}
+bool recv_exact_bytes(int fd, void* buffer, std::size_t length)
+{
+
+    char* convertedBuffer = static_cast<char*>(buffer);
+    size_t received = 0;
+
+    while (received < length)
+    {
+        ssize_t bytesWritten = recv(fd, convertedBuffer+received, length-received, 0);
+
+
+        if (bytesWritten > 0)
+        {
+            received = static_cast<std::size_t>(bytesWritten);
+        }
+
+        else if (bytesWritten == -1 && errno == EINTR)
+        {
+            continue;
+        }
+
+        else
+        {
+            return false;
+        }
+    }
+
+
+
+    return true;
+}
+
+
+void receive_one_file(std::uint16_t port, const std::filesystem::path& output_directory) {
     // TODO 1: Create a socket, bind to 127.0.0.1, listen, then accept one peer. <COMPLETE>
     // TODO 2: Read and validate the framed metadata (see docs/ROADMAP.md).
     // TODO 3: Ask for acceptance before creating an output file or reading its body.
@@ -44,14 +107,46 @@ void receive_one(std::uint16_t port, const std::filesystem::path& output_directo
 
     std::cout << "Sender connected!\n";
 
+    std::uint32_t network_length{}; // 4 bytes (32bit)
+
+    if (!recv_exact_bytes(peer_fd, &network_length, sizeof(network_length)))
+
+        {
+        std::cerr << "Failed to receive message length\n";
+        close(peer_fd);
+        close(receiver_fd);
+        return;
+        }
+
+    // Decode the length
+    std::uint32_t message_length = ntohl(network_length);
+
+    // Validate the peer's value BEFORE allocating the requested buffer.
+    if (message_length > 4096) {
+        std::cerr << "Message too large\n";
+        close(peer_fd);
+        close(receiver_fd);
+        return;
+    }
+
+    std::string message(message_length, '\0');
+
+    if (!recv_exact_bytes(peer_fd, message.data(), message.size())) {
+        std::cerr << "Failed to receive complete message payload\n";
+        close(peer_fd);
+        close(receiver_fd);
+        return;
+    }
+
+    std::cout << "Received: " << message << '\n';
+
     close(peer_fd);
     close(receiver_fd);
 
 
-
 }
 
-void send_one(const std::string& host, std::uint16_t port,
+void send_one_file(const std::string& host, std::uint16_t port,
               const std::filesystem::path& file) {
     // TODO 1: Open a regular file, resolve the loopback host, and connect.
     // TODO 2: Send the framed metadata, handling short writes.
@@ -59,6 +154,8 @@ void send_one(const std::string& host, std::uint16_t port,
     // TODO 4: Stream the file using a fixed-size buffer; handle premature EOF.
     // TODO 5: Wait for a completion response before reporting success.
 
+
+    //setup
     int sender_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (sender_fd < 0) {
         perror("sender socket failed");
@@ -78,8 +175,36 @@ void send_one(const std::string& host, std::uint16_t port,
 
     std::cout << "Connected to receiver!\n";
 
-    close(sender_fd);
+    std::string message;
+    std::cout << "Message: ";
+    std::getline(std::cin, message);
 
+    // Validate the size of the message
+    if (message.size() > 4096) {
+        std::cerr << "Message too large\n";
+        close(sender_fd);
+        return;
+    }
+
+    std::uint32_t network_length = htonl(static_cast<std::uint32_t>(message.size()));
+
+    //  send the 4-byte length field first
+    if (!send_all_bytes(sender_fd, &network_length, sizeof(network_length)))
+        {
+        std::cerr << "Failed to send message length\n";
+        close(sender_fd);
+        return;
+        }
+
+    //  send the message payload
+    if (!send_all_bytes(sender_fd, message.data(), message.size())) {
+        std::cerr << "Failed to send message payload\n";
+        close(sender_fd);
+        return;
+    }
+
+    std::cout << "Message sent\n";
+    close(sender_fd);
 
 
 }

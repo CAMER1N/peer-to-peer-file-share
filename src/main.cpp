@@ -35,9 +35,9 @@ int main(int argc, char* argv[]) {
             return 0;
         }
         if (argc == 4 && std::string_view(argv[1]) == "receive") {
-            p2p::receive_one(parse_port(argv[2]), argv[3]);
+            p2p::receive_one_file(parse_port(argv[2]), argv[3]);
         } else if (argc == 5 && std::string_view(argv[1]) == "send") {
-            p2p::send_one(argv[2], parse_port(argv[3]), argv[4]);
+            p2p::send_one_file(argv[2], parse_port(argv[3]), argv[4]);
         } else {
             usage(std::cerr);
             return 1;
