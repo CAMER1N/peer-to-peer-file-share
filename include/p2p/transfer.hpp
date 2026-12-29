@@ -40,4 +40,4 @@ bool receive_file_on_socket( int fd, const std::filesystem::path& output_directo
 
 
 
-}  // namespace p2p
+}

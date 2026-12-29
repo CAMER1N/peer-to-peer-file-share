@@ -477,4 +477,4 @@ bool receive_file_on_socket(int fd, const std::filesystem::path& output_director
 }
 
 
-}  // namespace p2p
+}
